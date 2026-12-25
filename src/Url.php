@@ -20,7 +20,7 @@ class Url
     private $imagePath;
 
 
-    public function __construct(\G4\Image\StorageConfig $photoStorageConfig = null, $hostname = null, $photoId = null, $photoMimeType = null)
+    public function __construct(?\G4\Image\StorageConfig $photoStorageConfig = null, $hostname = null, $photoId = null, $photoMimeType = null)
     {
         $this->hostname = $hostname;
         $this->imagePath = new \G4\Image\Path($photoStorageConfig, $photoId, $photoMimeType);
@@ -56,7 +56,7 @@ class Url
      * @param boolean $hashedFilenames
      * @return array
      */
-    public function getDerivativesUrls(array $allImageSizes = null, array $requiredImageSizes = null, $photoTsModified = null, $privatePhoto = false, $hashedFilenames = false)
+    public function getDerivativesUrls(?array $allImageSizes = null, ?array $requiredImageSizes = null, $photoTsModified = null, $privatePhoto = false, $hashedFilenames = false)
     {
         if (!$this->hasDerivativesUrls()) {
             $this->fillDerivativesUrls($allImageSizes, $requiredImageSizes, $photoTsModified, $privatePhoto, $hashedFilenames);

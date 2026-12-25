@@ -21,7 +21,7 @@ class Path
      */
     private $storageConfig;
 
-    public function __construct(\G4\Image\StorageConfig $storageConfig = null, $photoId = null, $mimeType = null)
+    public function __construct(?\G4\Image\StorageConfig $storageConfig = null, $photoId = null, $mimeType = null)
     {
         $this->photoId = $photoId;
         $this->mimeType = $mimeType;

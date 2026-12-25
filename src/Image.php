@@ -45,12 +45,12 @@ class Image
     private $photoId;
 
     /**
-     * @var \Intervention\Image\Image
+     * @var \G4\Image\ProcessedImage
      */
     private $resampledImage;
 
     /**
-     * @var \Intervention\Image\Image
+     * @var \G4\Image\ProcessedImage
      */
     private $resizedImage;
 
@@ -64,7 +64,7 @@ class Image
      */
     private $orientation;
 
-    public function __construct(\G4\Storage\Storage $storage = null, \G4\Image\StorageConfig $storageConfig = null, $photoId = null, $mimeType = null, $driver = Consts::DEFAULT_DRIVER)
+    public function __construct(?\G4\Storage\Storage $storage = null, ?\G4\Image\StorageConfig $storageConfig = null, $photoId = null, $mimeType = null, $driver = Consts::DEFAULT_DRIVER)
     {
         $this->storage = $storage;
         $this->photoId = $photoId;
@@ -113,8 +113,8 @@ class Image
         }
         $image = $this->imageProcess->make($source);
 
-        $this->setWidth($image->getWidth());
-        $this->setHeight($image->getHeight());
+        $this->setWidth($image->width());
+        $this->setHeight($image->height());
 
         return $this;
     }
@@ -237,7 +237,7 @@ class Image
     }
 
     /**
-     * @return \Intervention\Image\Image
+     * @return \G4\Image\ProcessedImage
      */
     public function getResampledImage()
     {
@@ -245,7 +245,7 @@ class Image
     }
 
     /**
-     * @return \Intervention\Image\Image
+     * @return \G4\Image\ProcessedImage
      */
     public function getResizedImage()
     {
@@ -296,7 +296,8 @@ class Image
     public function imageCopyResampled($dstW, $dstH, $background)
     {
         $image = $this->imageProcess->make($this->getImageOriginal());
-        $this->resampledImage = $this->imageProcess->imageCopyResampled($image, $dstW, $dstH, $background);
+        $resampled = $this->imageProcess->imageCopyResampled($image, $dstW, $dstH, $background);
+        $this->resampledImage = new ProcessedImage($resampled, $this->getMimeType());
         return $this;
     }
 
@@ -310,8 +311,8 @@ class Image
     {
         $image = $this->getResourceFromName($resourceName);
         $img = $this->imageProcess->make($image);
-        $x2 = $img->getWidth();
-        $y2 = $img->getHeight();
+        $x2 = $img->width();
+        $y2 = $img->height();
         $this->imageProcess->imageFilledRectangle($img, $x1, $y1, $x2, $y2);
         return $this;
     }
@@ -375,7 +376,8 @@ class Image
     public function resize($width, $height)
     {
         $img = $this->imageProcess->make($this->getImageResource());
-        $this->resizedImage = $this->imageProcess->resize($img, $width, $height);
+        $resized = $this->imageProcess->resize($img, $width, $height);
+        $this->resizedImage = new ProcessedImage($resized, $this->getMimeType());
         return $this;
     }
 
@@ -423,7 +425,7 @@ class Image
      * @param string $mimeType
      * @return \G4\Image\Image
      */
-    public function setImagePath(\G4\Image\StorageConfig $storageConfig = null, $photoId = null, $mimeType = null)
+    public function setImagePath(?\G4\Image\StorageConfig $storageConfig = null, $photoId = null, $mimeType = null)
     {
         $this->imagePath = new \G4\Image\Path($storageConfig, $photoId, $mimeType);
         return $this;
@@ -469,8 +471,9 @@ class Image
             ->checkFileType($_FILES['files']['type'][0])
             ->checkFileSize($_FILES['files']['size'][0]);
 
-        $img = $this->imageProcess->make($_FILES['files']['tmp_name'][0]);
-        $photoContent = file_get_contents($img->dirname . '/' . $img->filename);
+        $tmpName = $_FILES['files']['tmp_name'][0];
+        $img = $this->imageProcess->make($tmpName);
+        $photoContent = file_get_contents($tmpName);
 
         if (!$photoContent) {
             throw new \Exception('File upload error', Consts::HTTP_CODE_400);
@@ -478,11 +481,11 @@ class Image
 
         $this->checkImageWidth($img->width());
         $photo = 'data:'
-            . $img->mime
+            . mime_content_type($tmpName)
             . ';base64,'
             . base64_encode($photoContent);
 
-        @unlink($img->dirname . '/' . $img->filename);
+        @unlink($tmpName);
 
         return [
             'code'  => Consts::HTTP_CODE_200,
@@ -603,31 +606,7 @@ class Image
     public function orientateAndSaveToOriginalPath()
     {
         $img = $this->imageProcess->make($this->getImageResource());
-        switch ($this->orientation) {
-            case 2:
-                $image = $img->flip();
-                break;
-            case 3:
-                $image = $img->rotate(180);
-                break;
-            case 4:
-                $image = $img->rotate(180)->flip();
-                break;
-            case 5:
-                $image = $img->rotate(270)->flip();
-                break;
-            case 6:
-                $image = $img->rotate(270);
-                break;
-            case 7:
-                $image = $img->rotate(90)->flip();
-                break;
-            case 8:
-                $image = $img->rotate(90);
-                break;
-            default:
-                $image = $img;
-        }
+        $image = $this->orientateImage($img);
 
         $this->outputImage(
             $this->getCreatedImageResource($image),
@@ -680,7 +659,7 @@ class Image
         $resized = $this->imageProcess->resize($image, $width, $height);
         $orientatedAndResized = $this->orientateImage($resized);
 
-        $this->resizedImage = $orientatedAndResized;
+        $this->resizedImage = new ProcessedImage($orientatedAndResized, $this->getMimeType());
         return $this;
     }
 
@@ -695,22 +674,22 @@ class Image
                 $image = $inputImage->flip();
                 break;
             case 3:
-                $image = $inputImage->rotate(180);
+                $image = $this->imageProcess->rotate($inputImage, 180);
                 break;
             case 4:
-                $image = $inputImage->rotate(180)->flip();
+                $image = $this->imageProcess->rotate($inputImage, 180)->flip();
                 break;
             case 5:
-                $image = $inputImage->rotate(270)->flip();
+                $image = $this->imageProcess->rotate($inputImage, 270)->flip();
                 break;
             case 6:
-                $image = $inputImage->rotate(270);
+                $image = $this->imageProcess->rotate($inputImage, 270);
                 break;
             case 7:
-                $image = $inputImage->rotate(90)->flip();
+                $image = $this->imageProcess->rotate($inputImage, 90)->flip();
                 break;
             case 8:
-                $image = $inputImage->rotate(90);
+                $image = $this->imageProcess->rotate($inputImage, 90);
                 break;
             default:
                 $image = $inputImage;
